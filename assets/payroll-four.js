@@ -1,4 +1,45 @@
-document.addEventListener('click',event=>{const open=event.target.closest('[data-pay-detail]');if(open){const dialog=document.getElementById(open.dataset.payDetail);if(dialog){const frame=dialog.querySelector('iframe[data-src]');if(frame&&!frame.src)frame.src=frame.dataset.src;dialog.showModal();}}const close=event.target.closest('[data-pay-close]');if(close)close.closest('dialog').close();});
+// The full viewer cannot be embedded. Reuse its authorised, self-contained
+// print document inside a sandbox, leaving the viewer's frame policy intact.
+async function openPayPreview(dialog){
+ const frame=dialog.querySelector('iframe[data-src]');
+ const status=dialog.querySelector('[data-pay-preview-status]');
+ if(dialog.open)return;
+ dialog.showModal();
+ if(!frame||!status)return;
+ const controller=new AbortController();
+ status.textContent='Loading payslip…';
+ dialog.addEventListener('close',()=>{
+  controller.abort();
+  frame.hidden=true;
+  frame.removeAttribute('srcdoc');
+  status.textContent='';
+ },{once:true});
+ try{
+  const response=await fetch(frame.dataset.src,{
+   mode:'same-origin',credentials:'same-origin',cache:'no-store',
+   redirect:'error',signal:controller.signal
+  });
+  if(!response.ok)throw new Error('Unavailable');
+  const viewer=new DOMParser().parseFromString(await response.text(),'text/html');
+  const documentText=viewer.querySelector('iframe#payslip-document[sandbox]')?.getAttribute('srcdoc');
+  if(!documentText)throw new Error('No document');
+  if(controller.signal.aborted||!dialog.open)return;
+  frame.srcdoc=documentText;
+  frame.hidden=false;
+  status.textContent='';
+ }catch{
+  if(!controller.signal.aborted)status.textContent='Preview unavailable. Open the payslip in a new tab or sign in again.';
+ }
+}
+document.addEventListener('click',event=>{
+ const open=event.target.closest('[data-pay-detail]');
+ if(open){
+  const dialog=document.getElementById(open.dataset.payDetail);
+  if(dialog)openPayPreview(dialog);
+ }
+ const close=event.target.closest('[data-pay-close]');
+ if(close)close.closest('dialog').close();
+});
 
 // Selection is scoped to the currently displayed rows and resets on filtering.
 const selectedForm=document.getElementById('pay-selected-form');

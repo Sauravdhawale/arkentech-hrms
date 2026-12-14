@@ -32,8 +32,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     if(route==='payroll_payslips'){
      const detail=page.locator('[data-pay-detail]').first();assert.ok(await detail.count());
      await detail.click();assert.equal(await page.locator('.pay-detail-drawer[open]').count(),1);
-     assert.ok((await page.locator('.pay-detail-drawer[open] iframe').getAttribute('src')).includes('payroll-slip.php'));
+     const drawer=page.locator('.pay-detail-drawer[open]');
+     const preview=drawer.locator('iframe');
+     const detailId=(await detail.getAttribute('data-pay-detail')).replace('pay-detail-','');
+     assert.equal(await preview.getAttribute('data-src'),'payroll-slip.php?entry='+detailId);
+     assert.equal(await preview.getAttribute('sandbox'),'');
+     const sheet=drawer.frameLocator('iframe');
+     await sheet.getByText('MONTHLY PAYSLIP',{exact:true}).waitFor({state:'visible',timeout:6000});
+     assert.equal(await sheet.locator('body').evaluate(e=>e.scrollWidth<=innerWidth+1),true,'Drawer payslip fits');
+     assert.equal(await drawer.getByRole('link',{name:'Open in new tab'}).count(),1);
+     await page.screenshot({path:'/tmp/shrms-ui-screenshots/payslip-drawer-'+width+'.png'});
      await page.keyboard.press('Escape');assert.equal(await page.locator('.pay-detail-drawer[open]').count(),0);
+     await page.locator('#pay-detail-'+detailId+' iframe[srcdoc]').waitFor({state:'detached'});
+     const blocked=base+'/payroll-slip.php?entry='+detailId;
+     await page.route(blocked,route=>route.fulfill({status:404,body:'Unavailable'}),{times:1});
+     await detail.click();
+     await drawer.getByText(/Preview unavailable/).waitFor({state:'visible',timeout:5000});
+     assert.equal(await preview.isVisible(),false,'Never reuse an older payslip after an error');
+     await drawer.getByRole('button',{name:'Close payslip'}).click();
     }
    }
   }

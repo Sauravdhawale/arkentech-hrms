@@ -57,14 +57,23 @@ const server=spawn('php',['-S','127.0.0.1:8101','-t','.'],{stdio:'ignore'}),base
   await page.goto(routeURL('overview'));await healthy();
   const item=page.locator('.home-request[href*="focus_request='+requests.late+'#"]');
   await item.click();
+  await page.waitForURL(routeURL('attendance_requests&status=Pending&focus_request='+requests.late+'#employee-requests'));
+  await page.locator('#employee-requests .request-item[open]').waitFor({state:'visible'});
   assert.equal(await page.locator('.request-item').count(),1);
   assert.equal(await page.locator('.request-item[open] [name=request_id]').inputValue(),String(requests.late));
   await page.getByRole('link',{name:'All pending requests',exact:true}).click();
+  await page.waitForURL(routeURL('attendance_requests&status=Pending#employee-requests'));
+  await healthy();
+  await page.locator('#employee-requests .request-list').waitFor({state:'visible'});
   assert.equal(await page.locator('.request-item').count(),25);
   for(const kind of ['leave','helpdesk']){
    await page.goto(routeURL('overview'));
    await page.locator('.notification-toggle').click();
-   await page.locator('.notification-item[href*="focus_request='+requests[kind]+'#"]').click();
+   const target=page.locator('.notification-item[href*="focus_request='+requests[kind]+'#"]');
+   const expected=new URL(await target.getAttribute('href'),page.url()).href;
+   await target.click();
+   await page.waitForURL(expected);
+   await page.locator('.review-context').waitFor({state:'visible'});
    await healthy();
    const form=page.locator(kind==='leave'?'.leave-list tbody form':'.request-card form');
    assert.equal(await form.count(),1);

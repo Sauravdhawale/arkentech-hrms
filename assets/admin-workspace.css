@@ -212,3 +212,17 @@ body.admin-shell:not(.dark){--text-secondary:#566174;--text-muted:#626c7a}
  .admin-shell .leave-list td:last-child form{margin-top:8px}
  .admin-shell .leave-list td:last-child form label{display:grid;gap:6px}
 }
+/* Keep print and download within reach before the independently scrolling document. */
+.admin-shell .pay-detail-drawer .pay-heading{align-items:flex-start;flex-direction:row;gap:12px}
+.admin-shell .pay-detail-drawer .pay-heading>div{min-width:0;overflow-wrap:anywhere}
+.admin-shell .pay-detail-drawer [data-pay-close]{flex:0 0 44px;width:44px;min-height:44px;font-size:20px}
+.admin-shell .pay-detail-drawer iframe{display:block;margin:16px 0;border-color:var(--border);border-radius:8px;background:white}
+.admin-shell .pay-detail-drawer iframe[hidden],.admin-shell [data-pay-preview-status]:empty{display:none}
+@media(max-width:780px){
+ .admin-shell .pay-detail-drawer{padding:18px 14px;width:100vw;max-width:100vw}
+ .admin-shell .pay-detail-drawer .pay-metrics{grid-template-columns:minmax(0,1fr);gap:6px}
+ .admin-shell .pay-detail-drawer .pay-metrics>div{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+ .admin-shell .pay-detail-drawer .pay-metrics strong{font-size:17px;text-align:right;margin:0}
+ .admin-shell .pay-detail-drawer .pay-actions{gap:6px}
+ .admin-shell .pay-detail-drawer .pay-actions .button{flex:1 1 auto;min-height:44px;font-size:12px;padding:8px}
+}
