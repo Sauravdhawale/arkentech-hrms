@@ -161,7 +161,10 @@ pc(!pay_scheduled_monthly($db,$admin,'2025-10')['created'],'Scheduler duplicated
 $oldDraft=$draft['snapshot'];$ctx=chr_report_context($db,'2025-10-01','2025-10-31');
 // A final sheet correction changes draft payroll, without mutating attendance punches.
 $db->prepare("INSERT INTO hr_records(module,employee_id,title,status,data,created_by) VALUES('attendance_sheet_status',?,'CI payroll correction','Active',?,1)")->execute([$employee,pay_json(['date'=>'2025-10-01','status'=>'Present','notes'=>'CI approved correction'])]);
-$state=pay_run($db,$auto['run_id']);pay_calculate_run($db,$admin,['run_id'=>$state['id'],'version'=>$state['version']]);$q->execute([$auto['run_id'],$employee]);$corrected=$q->fetch(PDO::FETCH_ASSOC);pc((int)$corrected['net']>(int)$draft['net']&&$corrected['snapshot']!==$oldDraft,'Final attendance correction did not update draft');
+$state=pay_run($db,$auto['run_id']);
+pd(fn()=>pay_transition($db,$admin,['run_id'=>$state['id'],'version'=>$state['version'],'transition'=>'review','confirm'=>1,'reason'=>'Test stale attendance']),'Stale monthly payroll entered review');
+pc(pay_run($db,$auto['run_id'])['version']===$state['version'],'Review failure changed the run');
+pay_calculate_run($db,$admin,['run_id'=>$state['id'],'version'=>$state['version']]);$q->execute([$auto['run_id'],$employee]);$corrected=$q->fetch(PDO::FETCH_ASSOC);pc((int)$corrected['net']>(int)$draft['net']&&$corrected['snapshot']!==$oldDraft,'Final attendance correction did not update draft');
 $archiveRun=pay_run($db,$optionalRun);$archiveInput=['run_id'=>$optionalRun,'version'=>$archiveRun['version'],'transition'=>'reopen','reason'=>'CI correction with saved archive','confirm'=>1];
 pd(fn()=>pay_transition($db,$viewer,$archiveInput),'Employee reopened payroll');pay_transition($db,$admin,$archiveInput);pc(pay_run($db,$optionalRun)['status']==='Draft','Super Admin reopen failed');
 pc((int)$db->query("SELECT COUNT(*) FROM hr_records WHERE module='payroll_archive'")->fetchColumn()>0,'Reopen did not archive old snapshot');
