@@ -24,6 +24,9 @@ if(in_array($page,['salary_components','payslip_settings'],true)){require __DIR_
 $month=(string)($_GET['month']??date('Y-m'));try{pay_month($month);}catch(InvalidArgumentException $e){$month=date('Y-m');}
 $q=$pdo->prepare('SELECT * FROM hr_payroll_runs WHERE month=?');$q->execute([$month]);$run=$q->fetch(PDO::FETCH_ASSOC);
 $rows=pay_report_rows($pdo,['month'=>$month]);
+// Overlay review flags only for this request. Do not rewrite historical payroll.
+$attendanceChanges=pay_attendance_changes($pdo,$month,$rows);
+foreach($rows as $i=>$row)if(isset($attendanceChanges[$row['id']]))$rows[$i]['exceptions']=implode("\n",$attendanceChanges[$row['id']]);
 if($page==='payroll_dashboard')require __DIR__.'/four-dashboard.php';else require __DIR__.'/four-payslips.php';
 echo '</div>';
 

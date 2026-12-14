@@ -33,11 +33,15 @@ function chr_report_context(PDO $db,string $from,string $to):array {
  $q=$db->prepare("SELECT r.* FROM hr_requests r WHERE r.kind='leave' AND r.status='Pending' AND r.start_date<=? AND r.end_date>=?");$q->execute([$to,$from]);foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)foreach(chr_request_days($db,$r) as $d)if($d['leave_date']>=$from&&$d['leave_date']<=$to&&(float)$d['units']>0){$ctx['pending_leave'][(int)$r['user_id']][$d['leave_date']]=min(1,($ctx['pending_leave'][(int)$r['user_id']][$d['leave_date']]??0)+(float)$d['units']);$ctx['pending_leave_parts'][(int)$r['user_id']][$d['leave_date']]=$d['day_part'];$ctx['pending_leave_codes'][(int)$r['user_id']][$d['leave_date']][]=$r['category'];}
  $q=$db->prepare("SELECT r.*,d.policy_snapshot FROM hr_requests r LEFT JOIN hr_leave_details d ON d.request_id=r.id WHERE r.kind='leave' AND r.status='Approved' AND r.start_date<=? AND r.end_date>=?");$q->execute([$to,$from]);foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)foreach(chr_request_days($db,$r) as $d)if($d['leave_date']>=$from&&$d['leave_date']<=$to){$policy=json_decode($r['policy_snapshot']??'null',true);$bucket=($policy?(!empty($policy['paid'])):($r['category']!=='LWP'))?'paid_leave':'unpaid_leave';$ctx[$bucket][(int)$r['user_id']][$d['leave_date']]=($ctx[$bucket][(int)$r['user_id']][$d['leave_date']]??0)+(float)$d['units'];$ctx['leave'][(int)$r['user_id']][$d['leave_date']]=min(1,($ctx['leave'][(int)$r['user_id']][$d['leave_date']]??0)+(float)$d['units']);if((float)$d['units']>0)$ctx['leave_parts'][(int)$r['user_id']][$d['leave_date']]=$d['day_part'];if((float)$d['units']>0)$ctx['leave_codes'][(int)$r['user_id']][$d['leave_date']][]=$r['category'];}return $ctx;
 }
-function chr_day(array $ctx,array $employee,string $day):array {
+function chr_day(array $ctx,array $employee,string $day,?int $asOf=null):array {
+ $asOf ??= time();
  $id=(int)$employee['user_id'];$p=$ctx['attendance'][$id][$day]??null;$shift=null;$resolutionError='';try{$shift=att_resolve($ctx,$employee,$day);}catch(InvalidArgumentException $e){$resolutionError=$e->getMessage();}
  $r=['date'=>$day,'employee_id'=>$id,'name'=>$employee['name'],'employee_code'=>$employee['employee_code']??'','department'=>$employee['department_name']??'','shift'=>$shift['title']??'Unassigned','shift_id'=>$shift['id']??0,'status'=>'Unscheduled','working_days'=>0,'present'=>0,'absent'=>0,'leave'=>0,'paid_leave'=>0,'unpaid_leave'=>0,'holidays'=>0,'week_offs'=>0,'half_days'=>0,'late_count'=>0,'working_minutes'=>0,'late_minutes'=>0,'early_minutes'=>0,'overtime_minutes'=>0,'check_in'=>'','check_out'=>'','record_id'=>$p['id']??null,'source'=>$p['source']??'','devices'=>implode(', ',$ctx['devices'][$id][$day]??[]),'scheduled_in'=>'','scheduled_out'=>'','note'=>'','leave_codes'=>implode(' / ',array_unique($ctx['leave_codes'][$id][$day]??[])),'pending_leave_codes'=>implode(' / ',array_unique($ctx['pending_leave_codes'][$id][$day]??[]))];
  if($p){foreach(['working_minutes','late_minutes','early_minutes','overtime_minutes','check_in','check_out'] as $k)$r[$k]=$p[$k]??'';$r['late_count']=$p['late_minutes']>0?1:0;$r['shift_id']=$p['shift_id']??0;$r['shift']=$ctx['shifts'][(int)$r['shift_id']]['title']??'Unassigned';}
  $schedule=$p?json_decode($p['shift_snapshot'],true):($shift['values']??null);if($schedule){[$a,$b]=chr_shift_bounds($day,$schedule);$r['scheduled_in']=$a->format('Y-m-d H:i:s');$r['scheduled_out']=$b->format('Y-m-d H:i:s');}
+ // The shift date stays open across midnight until its configured collection window ends.
+ $windowOpen=$schedule && $asOf<=strtotime($r['scheduled_out'])+max(0,(int)($ctx['punch_after_minutes']??120))*60;
+ $awaiting=$day>=date('Y-m-d',$asOf)||$windowOpen;
  $punchIssue=$p?chr_punch_issue($day,$p['check_in'],$p['check_out']?:null,$schedule):'';
  if($punchIssue!==''){
   // Keep original punches visible, but do not total invalid durations or penalties.
@@ -64,12 +68,21 @@ function chr_day(array $ctx,array $employee,string $day):array {
  if($holiday){$r['status']='Holiday';$r['holidays']=1;$r['late_count']=$r['late_minutes']=$r['early_minutes']=0;return $r;}if($off){$r['status']='Week Off';$r['week_offs']=1;$r['late_count']=$r['late_minutes']=$r['early_minutes']=0;return $r;}
  $r['working_days']=$shift?1:0;$r['paid_leave']=$ctx['paid_leave'][$id][$day]??0;$r['unpaid_leave']=$ctx['unpaid_leave'][$id][$day]??0;$pendingLeave=(float)($ctx['pending_leave'][$id][$day]??0);if($pendingLeave>0&&!$p){$r['status']=$pendingLeave>=1?'Leave Pending':'Half Day Leave Pending';$r['note']='Leave request awaiting approval';return $r;}
  if($leave>=1){$r['status']='Leave';$r['leave']=1;$r['late_count']=$r['late_minutes']=$r['early_minutes']=0;if($p)$r['note']='Punch recorded during approved leave; review';return $r;}
- if($leave>0){if(($ctx['leave_parts'][$id][$day]??'')==='First Half')$r['late_count']=$r['late_minutes']=0;else $r['early_minutes']=0;$r['status']='Half Day Leave';$r['leave']=0.5;$r['half_days']=1;if($p&&$p['check_out'])$r['present']=0.5;elseif($day<date('Y-m-d')&&$shift&&!$p)$r['absent']=0.5;if($p&&!$p['check_out'])$r['note']='Check-out pending';return $r;}
+ if($leave>0){
+  if(($ctx['leave_parts'][$id][$day]??'')==='First Half')$r['late_count']=$r['late_minutes']=0;else $r['early_minutes']=0;$r['status']='Half Day Leave';$r['leave']=0.5;$r['half_days']=1;
+  if($p&&$punchIssue!=='')$r['status']='Review needed';
+  elseif($p&&$p['check_out'])$r['present']=0.5;
+  elseif($p){$r['note']='Check-out pending';if($schedule&&!$windowOpen)$r['status']='Check-out missing';}
+  elseif(!$shift){$r['status']='Unscheduled';}
+  elseif($awaiting){$r['status']='Pending';$r['note']='Remaining half shift is still open';}
+  else $r['absent']=0.5;
+  return $r;
+ }
  if($p&&$punchIssue!==''){$r['status']='Review needed';return $r;}
- if($p&&!$p['check_out']&&(($schedule&&time()>strtotime($r['scheduled_out'])+max(0,(int)($ctx['punch_after_minutes']??120))*60)||(!$schedule&&strtotime($p['check_in'])<time()-36*3600))){$r['status']='Check-out missing';$r['note']='No check-out was recorded for this shift. Request a correction; working hours are not final.';return $r;}
+ if($p&&!$p['check_out']&&(($schedule&&!$windowOpen)||(!$schedule&&strtotime($p['check_in'])<$asOf-36*3600))){$r['status']='Check-out missing';$r['note']='No check-out was recorded for this shift. Request a correction; working hours are not final.';return $r;}
  if($p){$r['status']=$p['status'];if($p['check_out']){$r['present']=$p['status']==='Absent'?0:($p['status']==='Half Day'?0.5:1);if($p['status']==='Absent')$r['absent']=1;$r['half_days']=$p['status']==='Half Day'?1:0;if($shift&&$p['status']==='Half Day')$r['absent']=0.5;}return $r;}
  if(isset($ctx['manual_status'][$id][$day])){$r['status']='Absent';$r['absent']=1;$r['source']='Admin Manual';$r['note']=$ctx['manual_status'][$id][$day]['values']['notes']??'';return $r;}
- if($day>=date('Y-m-d')){$r['status']='Pending';return $r;}
+ if($awaiting){$r['status']='Pending';return $r;}
  if($shift){$r['status']='Absent';$r['absent']=1;}return $r;
 }
 function chr_report(PDO $db,string $from,string $to,array $filters=[]):array {
