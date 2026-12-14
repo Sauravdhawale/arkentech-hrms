@@ -39,8 +39,21 @@ const server=spawn('php',['-S','127.0.0.1:8101','-t','.'],{stdio:'ignore'}),base
  await page.getByLabel('Request status').selectOption('Rejected');await page.getByRole('button',{name:'Apply filters',exact:true}).click();assert.match(await page.locator('.request-list').innerText(),/UI audit correction 26/);
  await page.goto(base+'/super-admin.php?page=recruitment_dashboard');
  const installRecruitment=page.getByRole('button',{name:'Install Recruitment database',exact:true});if(await installRecruitment.count())await installRecruitment.click();await healthy();
- for(const route of ['recruitment_candidates','recruitment_applications','recruitment_interviews','recruitment_offers']){await page.goto(base+'/super-admin.php?page='+route);assert.ok(await page.getByText('Planned feature',{exact:true}).isVisible());await healthy();}
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:1000});
+  for(const route of ['recruitment_candidates','recruitment_applications','recruitment_interviews','recruitment_offers']){
+   await page.goto(base+'/super-admin.php?page='+route);
+   assert.ok(await page.locator('[data-ats]').isVisible());
+   await page.locator('.ats-details').evaluate(el=>el.open=true);
+   await healthy();
+  }
+  await page.goto(base+'/super-admin.php?page=hr_services');
+  assert.ok(await page.locator('.hr-hub').isVisible());
+  await healthy();
+  await page.screenshot({path:'/tmp/shrms-ui-screenshots/hr-services-'+width+'.png',fullPage:true});
+ }
+ await page.setViewportSize({width:1440,height:1000});
  await page.goto(base+'/super-admin.php?page=employee-add');const department=page.locator('[name=department_id]'),designation=page.locator('[name=designation_id]');const available=await department.locator('option').evaluateAll(es=>es.filter(e=>e.value).map(e=>e.value));for(const id of available.slice(0,3)){await department.selectOption(id);assert.ok(await designation.locator('option').evaluateAll((es,id)=>es.every(e=>!e.value||e.hidden||e.disabled||e.dataset.department===id||e.dataset.legacyDepartment===id),id));}
  await page.goto(base+'/super-admin.php?page=settings');assert.equal(await page.getByRole('heading',{name:'Company Profile',exact:false}).count(),1);await healthy();
- assert.deepEqual(errors,[]);console.log('PASS: shift previews, correction filters/pagination/rejection, payroll guidance/download actions, sync labels, planned sections and employee department filtering at desktop/mobile widths.');
+ assert.deepEqual(errors,[]);console.log('PASS: shift previews, correction filters/pagination/rejection, payroll guidance/download actions, sync labels, HR services and recruitment and employee department filtering at desktop/mobile widths.');
 }finally{if(browser)await browser.close();server.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
