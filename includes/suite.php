@@ -10,7 +10,7 @@ function suite_rows(PDO $pdo,string $module,array $user,array $def): array {
  if($user['role']!=='super_admin') {
   if($def[2]==='admin')return [];
   if($def[2]==='own'){$sql.=' AND r.employee_id=?';$args[]=$user['id'];}
-  if(in_array($module,['payroll','reviews','recognition','policies','holidays','leave_policy'],true))$sql.=" AND r.status='Published'";
+  if(in_array($module,['payroll','reviews','policies','holidays','leave_policy'],true))$sql.=" AND r.status='Published'";
  }
  $sql.=' ORDER BY r.id DESC LIMIT 1000';$q=$pdo->prepare($sql);$q->execute($args);return $q->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -87,25 +87,19 @@ if($_SERVER['REQUEST_METHOD']==='POST' && str_starts_with((string)($_POST['actio
   }else{
    if(!$suiteReady)throw new InvalidArgumentException('Install the HR modules from System configuration first.');
    $def=$suite[$page]??null;if(!$def)throw new InvalidArgumentException('Unknown section.');
-   $selfUpdate=['tasks','onboarding','training'];
-   if(!$admin && !(($action==='suite_save' && people_service_submission($page) && empty($_POST['id']))||($action==='suite_progress' && in_array($page,$selfUpdate,true))))throw new InvalidArgumentException('This action requires administrator access.');
+   $selfCreate=['expenses','advances'];$selfUpdate=['tasks','onboarding'];
+   if(!$admin && !(($action==='suite_save' && in_array($page,$selfCreate,true) && empty($_POST['id']))||($action==='suite_progress' && in_array($page,$selfUpdate,true))))throw new InvalidArgumentException('This action requires administrator access.');
    $pdo->beginTransaction();$pdo->query("SELECT id FROM users WHERE role='super_admin' ORDER BY id LIMIT 1 FOR UPDATE")->fetchColumn();
    $id=(int)($_POST['id']??0);$old=null;
    if($id){$q=$pdo->prepare('SELECT * FROM hr_records WHERE id=? AND module=? FOR UPDATE');$q->execute([$id,$page]);$old=$q->fetch(PDO::FETCH_ASSOC);if(!$old||(!$admin&&(int)$old['employee_id']!==(int)$user['id']))throw new InvalidArgumentException('Record unavailable.');if((int)($_POST['version']??0)!==(int)$old['version'])throw new InvalidArgumentException('This record changed. Reload before saving.');}
    if($action==='suite_progress'){
-    if(!$old||!in_array($page,$selfUpdate,true))throw new InvalidArgumentException('Choose a task.');$status=(string)($_POST['status']??'');if(!in_array($status,['To do','In progress','Completed'],true))throw new InvalidArgumentException('Invalid status.');
+    if(!$old)throw new InvalidArgumentException('Choose a record.');$status=(string)($_POST['status']??'');if(!in_array($status,['To do','In progress','Completed'],true))throw new InvalidArgumentException('Invalid status.');
     $pdo->prepare('UPDATE hr_records SET status=?,version=version+1 WHERE id=?')->execute([$status,$id]);
    }elseif($action==='suite_save'){
     $title=field_text('title',190);$status=(string)($_POST['status']??'');if(!$admin)$status='Pending';if(!in_array($status,$def[4],true))throw new InvalidArgumentException('Invalid status.');
     $employee=$def[3]?($admin?(int)($_POST['employee_id']??0):(int)$user['id']):null;
     if($def[3]){$q=$pdo->prepare("SELECT id FROM users WHERE id=? AND role='employee'");$q->execute([$employee]);if(!$q->fetchColumn())throw new InvalidArgumentException('Choose an employee account.');}
     $data=suite_data($def,$_POST);
-    if($page==='documents' && $old){
-     if((int)$old['employee_id']!==$employee)throw new InvalidArgumentException('The document owner cannot change.');
-     $data+=json_decode($old['data'],true)?:[];
-    }
-    if($old && people_service_submission($page) && $title!==$old['title'])throw new InvalidArgumentException('Keep the submitted title unchanged.');
-    people_service_validate($pdo,$page,$data,$status,$old,(int)$employee,(int)$user['id']);
     if($page==='settings'&&!in_array($data['timezone'],DateTimeZone::listIdentifiers(),true))throw new InvalidArgumentException('Use a timezone such as Asia/Kolkata.');
     if(in_array($page,['devices','mapping','employment'],true))foreach(suite_rows($pdo,$page,$user,$def) as $r){if((int)$r['id']===$id)continue;$d=json_decode($r['data'],true);if(($page==='devices'&&$d['device_code']===$data['device_code'])||($page==='mapping'&&$d['device_code']===$data['device_code']&&$d['biometric_id']===$data['biometric_id'])||($page==='employment'&&((int)$r['employee_id']===$employee||($data['employee_code']!==''&&($d['employee_code']??'')===$data['employee_code']))))throw new InvalidArgumentException('This identifier already has a record. Edit the existing record.');}
     if($page==='roster'){$q=$pdo->prepare("SELECT id FROM hr_records WHERE id=? AND module='shifts' AND status='Active'");$q->execute([$data['shift_id']]);if(!$q->fetchColumn())throw new InvalidArgumentException('Choose an active shift record ID.');}
@@ -113,7 +107,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && str_starts_with((string)($_POST['actio
     if($old)$pdo->prepare('UPDATE hr_records SET title=?,status=?,employee_id=?,data=?,version=version+1 WHERE id=?')->execute([$title,$status,$employee,$encoded,$id]);
     else{$pdo->prepare('INSERT INTO hr_records(module,employee_id,title,status,data,created_by) VALUES(?,?,?,?,?,?)')->execute([$page,$employee,$title,$status,$encoded,$user['id']]);$id=(int)$pdo->lastInsertId();}
    }else throw new InvalidArgumentException('Unknown action.');
-   audit_action($pdo,(int)$user['id'],$page.'.'.$action.(people_service_submission($page)?'.'.$status:''),$id);$pdo->commit();
+   audit_action($pdo,(int)$user['id'],$page.'.'.$action,$id);$pdo->commit();
   }
   header('Location: ?page='.urlencode($page).'&saved=1');exit;
  }catch(InvalidArgumentException $e){if($pdo->inTransaction())$pdo->rollBack();$error=$e->getMessage();}
@@ -128,12 +122,8 @@ function suite_render(PDO $pdo,array $user,string $page,array $def,bool $ready):
  $admin=$user['role']==='super_admin';
  if(!$ready){echo '<section class="panel"><h2>Install HR modules</h2><p>Open System configuration to install the additional database tables.</p></section>';return;}
  $rows=suite_rows($pdo,$page,$user,$def);$edit=null;foreach($rows as $r)if((int)$r['id']===(int)($_GET['edit']??0))$edit=$r;
- if($admin && !$edit && !empty($_GET['edit']) && in_array($page,people_service_pages(true),true)){
-  $q=$pdo->prepare('SELECT * FROM hr_records WHERE id=? AND module=?');$q->execute([(int)$_GET['edit'],$page]);$edit=$q->fetch(PDO::FETCH_ASSOC)?:null;
- }
  $data=$edit?json_decode($edit['data'],true):[];
- if(people_service_submission($page))echo '<p class="panel">New submissions start as Pending. HR reviews each request here. These records do not change attendance, pay or bank transfers.</p>';
- $canCreate=$admin||people_service_submission($page);
+ $canCreate=$admin||in_array($page,['expenses','advances'],true);
  echo '<div class="suite-toolbar"><span>'.count($rows).' records · showing latest 1,000</span><a class="wide-button" href="?page='.h($page).'&export=1">Export CSV</a>';
  if($canCreate)echo '<a class="primary" href="?page='.h($page).'&new=1">+ Add record</a>';echo '</div>';
  if($page==='balances')echo '<section class="panel"><p>Entitlements are annual calendar-day allowances. Approved leave is counted inclusively, including weekends and holidays. LWP is unpaid leave without an entitlement cap.</p></section>';
@@ -141,26 +131,19 @@ function suite_render(PDO $pdo,array $user,string $page,array $def,bool $ready):
  if($canCreate && (isset($_GET['new'])||($edit&&$admin))){
  echo '<section class="panel"><h2>'.($edit?'Edit record #'.(int)$edit['id']:'New '.h(strtolower($def[0]))).' </h2><form method="post" class="work-form suite-form">';token();echo '<input type="hidden" name="action" value="suite_save"><input type="hidden" name="id" value="'.(int)($edit['id']??0).'"><input type="hidden" name="version" value="'.(int)($edit['version']??0).'"><label>Title / name<input name="title" maxlength="190" required value="'.h($edit['title']??'').'"></label>';
  if($def[3]&&$admin){echo '<label>Employee<select name="employee_id" required><option value="">Select employee</option>';foreach($pdo->query("SELECT id,name FROM users WHERE role='employee' ORDER BY name") as $u)echo '<option value="'.(int)$u['id'].'" '.((int)($edit['employee_id']??0)===(int)$u['id']?'selected':'').'>'.h($u['name']).' #'.(int)$u['id'].'</option>';echo '</select></label>';}
- if($admin){echo '<label>Status<select name="status">';$choices=$def[4];if(people_service_submission($page))$choices=!$edit?['Pending']:($page==='expenses'&&$edit['status']==='Approved'?['Approved','Paid']:['Pending','Approved','Rejected']);foreach($choices as $s)echo '<option '.(($edit['status']??$def[4][0])===$s?'selected':'').'>'.h($s).'</option>';echo '</select></label>';}
+ if($admin){echo '<label>Status<select name="status">';foreach($def[4] as $s)echo '<option '.(($edit['status']??$def[4][0])===$s?'selected':'').'>'.h($s).'</option>';echo '</select></label>';}
  foreach($def[5] as $k=>$f){$v=$data[$k]??'';$req=$f[2]?' required':'';echo '<label>'.h($f[0]);if($f[1]==='textarea')echo '<textarea name="'.h($k).'" maxlength="10000"'.$req.'>'.h($v).'</textarea>';elseif($f[1]==='select'){echo '<select name="'.h($k).'"'.$req.'>';foreach($f[3] as $opt)echo '<option '.($v===$opt?'selected':'').'>'.h($opt).'</option>';echo '</select>';}else echo '<input name="'.h($k).'" type="'.h($f[1]).'" value="'.h($v).'"'.($f[1]==='number'?' min="0" max="1000000000" step="0.01"':'').' '.$req.'>';echo '</label>';}
  echo '<button class="primary">Save record</button><a href="?page='.h($page).'">Cancel</a></form></section>';
  }
  echo '<section class="panel"><div class="suite-toolbar"><h2>'.h($def[0]).'</h2><label>Search <input class="record-search" type="search" placeholder="Search these records" aria-label="Search records"></label></div><div class="table-scroll"><table class="record-table"><thead><tr><th>ID / title</th><th>Employee</th><th>Status</th><th>Details</th><th>Action</th></tr></thead><tbody>';
  foreach($rows as $r){$d=json_decode($r['data'],true);echo '<tr><td>#'.(int)$r['id'].'<br><b>'.h($r['title']).'</b></td><td>'.h($r['employee_name']??'Company').'</td><td><span class="badge">'.h($r['status']).'</span></td><td><details><summary>View details</summary><dl class="record-detail">';foreach($def[5] as $k=>$f)echo '<dt>'.h($f[0]).'</dt><dd>'.nl2br(h($d[$k]??'—')).'</dd>';if($page==='balances'){require_once __DIR__.'/leave-balances.php';foreach(['CL','SL','PL'] as $type){$used=leave_used($pdo,(int)$r['employee_id'],$type,(int)$d['year']);echo '<dt>'.h($type).' used / remaining</dt><dd>'.$used.' / '.max(0,(float)$d[$type]-$used).'</dd>';}}echo '</dl></details></td><td>';
- if($admin){
-  if($page==='documents')echo '<a href="?page=employee-edit&amp;tab=documents&amp;id='.(int)$r['employee_id'].'&amp;document='.(int)$r['id'].'">Edit in People</a>';
-  elseif(!people_service_submission($page)||$r['status']==='Pending'||($page==='expenses'&&$r['status']==='Approved'))echo '<a href="?page='.h($page).'&amp;edit='.(int)$r['id'].'">'.(people_service_submission($page)?'Review':'Edit').'</a>';
- }
- if(!$admin&&in_array($page,['tasks','onboarding','training'],true)){echo '<form method="post">';token();echo '<input type="hidden" name="action" value="suite_progress"><input type="hidden" name="id" value="'.(int)$r['id'].'"><input type="hidden" name="version" value="'.(int)$r['version'].'"><select name="status" aria-label="Task status">';foreach(['To do','In progress','Completed'] as $s)echo '<option '.($r['status']===$s?'selected':'').'>'.h($s).'</option>';echo '</select><button class="primary">Update</button></form>';}
+ if($admin)echo '<a href="?page='.h($page).'&edit='.(int)$r['id'].'">Edit</a>';
+ if(!$admin&&in_array($page,['tasks','onboarding'],true)){echo '<form method="post">';token();echo '<input type="hidden" name="action" value="suite_progress"><input type="hidden" name="id" value="'.(int)$r['id'].'"><input type="hidden" name="version" value="'.(int)$r['version'].'"><select name="status" aria-label="Task status">';foreach(['To do','In progress','Completed'] as $s)echo '<option '.($r['status']===$s?'selected':'').'>'.h($s).'</option>';echo '</select><button class="primary">Update</button></form>';}
  if($page==='documents'){
   echo '<form method="post" enctype="multipart/form-data">';token();echo '<input type="hidden" name="action" value="suite_upload"><input type="hidden" name="id" value="'.(int)$r['id'].'"><input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png" aria-label="Document file" required><button class="primary">Upload</button></form>';
   $fq=$pdo->prepare('SELECT id,filename FROM hr_files WHERE record_id=? ORDER BY id DESC');$fq->execute([$r['id']]);foreach($fq as $file)echo '<p><a href="document.php?id='.(int)$file['id'].'">'.h($file['filename']).'</a></p>';
  }
  if($page==='policies'&&$r['status']==='Published'){
-  if($admin){
-   $count=$pdo->prepare("SELECT COUNT(*) FROM hr_acknowledgements a JOIN users u ON u.id=a.user_id WHERE u.role='employee' AND a.record_id=? AND a.version=?");
-   $count->execute([$r['id'],$r['version']]);echo '<p>'.(int)$count->fetchColumn().' employee acknowledgements for this version</p>';
-  }
   $aq=$pdo->prepare('SELECT acknowledged_at FROM hr_acknowledgements WHERE record_id=? AND user_id=? AND version=?');$aq->execute([$r['id'],$user['id'],$r['version']]);$when=$aq->fetchColumn();
   if($when)echo '<p>Acknowledged '.h($when).'</p>';else{echo '<form method="post">';token();echo '<input type="hidden" name="action" value="suite_ack"><input type="hidden" name="id" value="'.(int)$r['id'].'"><input type="hidden" name="version" value="'.(int)$r['version'].'"><button class="primary">I have read this policy</button></form>';}
  }

@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__.'/config.php';
 require_once __DIR__.'/workflow.php';
-require_once __DIR__.'/attendance-review.php';
 function pay_month(string $month):array {
  if(!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D',$month))throw new InvalidArgumentException('Choose a valid payroll month.');
  $from=chr_date($month.'-01');return [$from,(new DateTimeImmutable($from))->format('Y-m-t')];
@@ -39,7 +38,7 @@ function pay_calculate_employee(array $employee,array $days,array $salaries,arra
  $fixedWeight=$settings['proration']==='Fixed 30 Days'&&$activeDays===$totalDays?30/$totalDays:1;
  foreach($days as $day){
   if(in_array($day['status'],['Not started','Not active'],true))continue;
-  $issue=pay_day_issue($day);if($issue!=='')$exceptions[]=$day['date'].': '.$issue;
+  if(in_array($day['status'],['Unscheduled','Review needed','Open','Pending','Check-out missing','Leave Pending','Half Day Leave Pending'],true)||$day['note']==='Check-out pending'||str_starts_with($day['note'],'Punch recorded during approved leave'))$exceptions[]=$day['date'].': '.$day['status'].($day['note']?' — '.$day['note']:'');
   $assignment=null;foreach($salaries as $s)if($s['effective_from']<=$day['date']&&(!$s['effective_to']||$s['effective_to']>=$day['date'])){$assignment=$s;break;}
   if(!$assignment){$exceptions[]=$day['date'].': Missing Salary Configuration';continue;}
   $salary=json_decode($assignment['snapshot'],true);$structure=$salary['structure'];$structure['statutory']=$rulesByDay[$day['date']]??[];
@@ -99,7 +98,7 @@ function pay_calculate_run(PDO $db,array $actor,array $in):void {
  pay_allow($db,$actor,'payroll.process.manage');$db->beginTransaction();try{
   chr_lock($db);$run=pay_run($db,(int)$in['run_id'],true);pay_version($run,$in);pay_mutable($run);
   if(!in_array($run['status'],['Draft','Calculated'],true))throw new InvalidArgumentException('Return the run to Draft before recalculating.');
-  [$from,$to]=pay_month($run['month']);$settings=json_decode($run['settings_snapshot'],true)['payroll'];$ctx=pay_attendance_context($db,$from,$to);$dates=chr_dates($from,$to);$rules=[];
+  [$from,$to]=pay_month($run['month']);$settings=json_decode($run['settings_snapshot'],true)['payroll'];$ctx=chr_report_context($db,$from,$to);$dates=chr_dates($from,$to);$rules=[];
   $allRules=chr_rows($db,'pay_statutory');foreach($dates as $day){$seen=[];$rules[$day]=[];foreach($allRules as $rule){$v=$rule['values'];if(isset($seen[$v['code']])||$v['effective_from']>$day||(!empty($v['effective_to'])&&$v['effective_to']<$day))continue;$seen[$v['code']]=true;if($rule['status']==='Active')$rules[$day][]=$v+['record_id'=>$rule['id'],'record_version'=>$rule['version']];}}
   $q=$db->prepare('SELECT * FROM hr_payroll_entries WHERE run_id=? ORDER BY id');$q->execute([$run['id']]);
   foreach($q->fetchAll(PDO::FETCH_ASSOC) as $entry){
@@ -107,7 +106,7 @@ function pay_calculate_run(PDO $db,array $actor,array $in):void {
    try{
     $e=foundation_employee($db,(int)$entry['employee_id']);if(!$e||!$e['active']||$e['employment_status']!=='Active')throw new InvalidArgumentException('Employee is inactive or archived; review eligibility.');
     $days=[];$scheduled=0;$scheduleEmployee=$e;$scheduleEmployee['joining_date']=null;
-    foreach($dates as $day){$days[]=pay_attendance_day($ctx,$e,$day);$scheduled+=(int)chr_day($ctx,$scheduleEmployee,$day)['working_days'];}
+    foreach($dates as $day){$days[]=chr_day($ctx,$e,$day);$scheduled+=(int)chr_day($ctx,$scheduleEmployee,$day)['working_days'];}
     $s=$db->prepare('SELECT * FROM hr_salary_assignments WHERE employee_id=? AND effective_from<=? AND (effective_to IS NULL OR effective_to>=?) ORDER BY effective_from DESC');$s->execute([$e['user_id'],$to,$from]);
     $a=$db->prepare('SELECT * FROM hr_payroll_adjustments WHERE entry_id=? ORDER BY id');$a->execute([$entry['id']]);
     $snapshot=pay_calculate_employee($e,$days,$s->fetchAll(PDO::FETCH_ASSOC),$settings,$rules,$a->fetchAll(PDO::FETCH_ASSOC),$scheduled);
@@ -160,7 +159,6 @@ function pay_transition(PDO $db,array $actor,array $in):void {
     if(!$next||$run['status']!==$next[0])throw new InvalidArgumentException('Invalid payroll workflow transition.');
     $q=$db->prepare("SELECT COUNT(*) FROM hr_payroll_entries WHERE run_id=? AND (exceptions<>'' OR status IN ('Draft','On Hold'))");$q->execute([$id]);if($q->fetchColumn())throw new InvalidArgumentException('Resolve all exceptions and holds, then recalculate.');
     $q=$db->prepare('SELECT COUNT(*) FROM hr_payroll_entries WHERE run_id=?');$q->execute([$id]);if(!$q->fetchColumn())throw new InvalidArgumentException('Cannot process an empty run.');
-    pay_require_current_attendance($db,$run);
     if($action==='finalize'){$existing=$db->prepare('SELECT employee_id FROM hr_payroll_entries WHERE run_id=?');$existing->execute([$id]);foreach($existing as $entry)pay_legacy_check($db,(int)$entry['employee_id'],$run['month']);[, $to]=pay_month($run['month']);$closing=(new DateTimeImmutable($to))->modify('+'.(int)$settings['payroll']['closing_day'].' days')->format('Y-m-d');if(date('Y-m-d')<$closing)throw new InvalidArgumentException('Payroll can be finalized from '.$closing.' after the month closes.');}
     $db->prepare('UPDATE hr_payroll_runs SET status=? WHERE id=?')->execute([$next[1],$id]);$db->prepare('UPDATE hr_payroll_entries SET status=? WHERE run_id=? AND published_at IS NULL')->execute([$next[1],$id]);
     if($action==='finalize'){$db->prepare('UPDATE hr_payroll_runs SET finalized_at=NOW() WHERE id=?')->execute([$id]);if(!empty($settings['payroll']['auto_payslip']))pay_publish($db,$run);}

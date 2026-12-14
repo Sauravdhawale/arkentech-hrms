@@ -1,5 +1,4 @@
 <?php
-require_once __DIR__.'/hr-services/catalog.php';
 // Field: label, type, required, options. Registry is server-owned, never supplied by a client.
 function suite_definitions(): array {
  $text=fn($label,$required=false)=>[$label,'text',$required];
@@ -34,6 +33,6 @@ function suite_definitions(): array {
  'settings'=>['Company settings','Company settings','admin',false,['Active','Inactive'],['legal_name'=>$text('Legal name',true),'address'=>['Office address','textarea',true],'timezone'=>$text('Timezone (IANA)',true),'contact'=>['HR email','email',true]]],
  'departments'=>['Departments','Company settings','company',false,['Active','Inactive'],['head'=>$text('Department head'),'location'=>$text('Location')]],
  'designations'=>['Designations','Company settings','company',false,['Active','Inactive'],['department'=>$text('Department',true),'grade'=>$text('Grade')]]
- ] + people_service_definitions();
+ ];
 }
 

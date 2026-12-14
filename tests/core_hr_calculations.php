@@ -33,27 +33,3 @@ $ctx['attendance'][1]['2026-01-05']=array_replace($bad,['check_in'=>'2026-01-05 
 $r=chr_day($ctx,$employee,'2026-01-05');expect($r['status']==='Check-out missing'&&$r['present']===0,'Expired open shift is explicitly missing checkout');
 expect(att_time_label('2026-01-05 00:45:20',true,true)==='05 Jan 2026 · 12:45:20 AM','Seconds distinguish punches within one minute');
 echo "PASS: wrong night-shift dates, identical timestamps, preserved historical punches, missing checkout and precise display.\n";
-
-// Simulate the night of a month close without depending on the machine clock.
-(function()use($ctx,$employee,$night):void{
-    $day='2026-04-30';
-    $ctx['assignments'][1][0]['values']['shift_snapshot']=array_replace($night,['start'=>'18:00','end'=>'03:00','week_off'=>[]]);
-    $ctx['punch_after_minutes']=120;
-    $at=fn($t)=>strtotime("2026-05-01 ".$t);
-    foreach(['00:01','03:00','04:59','05:00'] as $t){
-        $r=chr_day($ctx,$employee,$day,$at($t));
-        expect($r['status']==='Pending'&&$r['absent']===0,'Overnight absence before collection closes');
-    }
-    expect(chr_day($ctx,$employee,$day,$at('05:01'))['absent']===1,'Missed absence after collection');
-    $ctx['sheet_status'][1][$day]['values']=['status'=>'Present'];
-    expect(chr_day($ctx,$employee,$day,$at('00:02'))['status']==='Present','Manual status lost');
-    unset($ctx['sheet_status']);
-    $ctx['leave'][1][$day]=0.5;
-    $ctx['paid_leave'][1][$day]=0.5;
-    $r=chr_day($ctx,$employee,$day,$at('00:02'));
-    expect($r['status']==='Pending' && $r['absent']===0 && $r['paid_leave']===0.5,'Premature half-day loss');
-    expect(chr_day($ctx,$employee,$day,$at('05:01'))['absent']===0.5,'Remaining half not resolved');
-    $ctx['punch_after_minutes']=0;
-    expect(chr_day($ctx,$employee,$day,$at('03:01'))['absent']===0.5,'Ignored custom window');
-})();
-echo "PASS: shift-end grace, manual decisions and partial leave across the month boundary.\n";

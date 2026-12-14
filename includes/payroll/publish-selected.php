@@ -23,7 +23,6 @@ function pay_publish_selected(PDO $db,array $actor,array $in):int {
    if(!empty($snapshot['exceptions'])||(int)($snapshot['employee']['user_id']??0)!==(int)$entry['employee_id']||!isset($snapshot['gross'],$snapshot['deductions'],$snapshot['net'])||(int)$entry['gross']!==(int)$snapshot['gross']||(int)$entry['deductions']!==(int)$snapshot['deductions']||(int)$entry['net']!==(int)$snapshot['net']||(int)$entry['net']<0||(int)$entry['gross']-(int)$entry['deductions']!==(int)$entry['net'])throw new InvalidArgumentException('A selected payslip has an incomplete calculation. Update draft payslips first.');
    pay_legacy_check($db,(int)$entry['employee_id'],$run['month']);
   }
-  pay_require_current_attendance($db,$run,$entries);
   foreach($entries as $entry){
    $number=strtr($settings['payslip']['number_format'],['{YYYY}'=>substr($run['month'],0,4),'{MM}'=>substr($run['month'],5,2),'{ID}'=>(string)$entry['id']]);
    $db->prepare('UPDATE hr_payroll_entries SET status=?,payslip_number=?,published_at=NOW() WHERE id=?')->execute([$entry['status']==='Paid'?'Paid':'Finalized',$number,$entry['id']]);

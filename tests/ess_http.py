@@ -13,11 +13,11 @@ def token(h):return re.search(r'name="csrf" value="([^"]+)"',h).group(1)
 try:
  time.sleep(1)
  c=client();h=get(c,'login.php');post(c,'login.php',{'csrf':token(h),'email':'ess.applicant','password':'User@123'})
- for page in ['hr_services','training','onboarding','policies','project_time','travel_requests','expenses','benefit_requests','recognition','skills','certifications','overview','profile','my_shift','attendance','attendance_sheet','balances','leave_history','inbox','notifications','tasks','documents','performance','reviews','helpdesk','leaves']:
+ for page in ['overview','profile','my_shift','attendance','attendance_sheet','balances','leave_history','inbox','notifications','tasks','documents','performance','reviews','helpdesk','leaves']:
   h=get(c,'employee.php?page='+page)
   assert 'Employee workspace' in h,(page,h[-1000:])
   assert 'Fatal error' not in h and 'Warning:' not in h,page
- for page in ['probation','succession','headcount','pay_reviews','engagement_actions','roles','departments','designations','approvals','devices']:
+ for page in ['roles','departments','designations','approvals','devices']:
   try:get(c,'employee.php?page='+page);raise AssertionError('Unscoped route '+page)
   except urllib.error.HTTPError as e:assert e.code==403
 
