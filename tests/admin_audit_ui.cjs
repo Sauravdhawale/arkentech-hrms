@@ -12,6 +12,15 @@ const server=spawn('php',['-S','127.0.0.1:8101','-t','.'],{stdio:'ignore'}),base
  await page.goto(base+'/login.php');await page.locator('[name=email]').fill('test.admin');await page.locator('[name=password]').fill('Admin-Changed-2026!');await Promise.all([page.waitForURL(u=>!u.pathname.endsWith('/login.php')),page.locator('.login-submit').click()]);
  mkdirSync('/tmp/shrms-ui-screenshots',{recursive:true});
  async function healthy(){assert.ok(await page.locator('body').evaluate(e=>e.scrollWidth<=innerWidth+1),'Page overflow '+page.url());assert.equal(/Fatal error|Warning:|Workspace temporarily unavailable/.test(await page.locator('body').innerText()),false);}
+ async function filterAttendance(status){
+  await page.getByLabel('Request status').selectOption(status);
+  await Promise.all([
+   page.waitForURL(url=>url.searchParams.get('page')==='attendance_requests'&&url.searchParams.get('status')===status&&!url.searchParams.has('p')),
+   page.getByRole('button',{name:'Apply filters',exact:true}).click()
+  ]);
+  await page.locator('#employee-requests .request-list').waitFor({state:'visible'});
+  assert.equal(await page.getByLabel('Request status').inputValue(),status);
+ }
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:1000});await page.goto(base+'/super-admin.php?page=shifts');await healthy();
   await page.getByRole('button',{name:'+ Add Shifts',exact:true}).click();const form=page.locator('[data-shift-editor]');
@@ -23,9 +32,19 @@ const server=spawn('php',['-S','127.0.0.1:8101','-t','.'],{stdio:'ignore'}),base
   await page.screenshot({path:'/tmp/shrms-ui-screenshots/shift-preview-'+width+'.png'});await page.keyboard.press('Escape');
   await page.goto(base+'/super-admin.php?page=attendance_requests&employee_id='+fixture.employee);await healthy();
   assert.equal(await page.locator('.request-item').count(),25);assert.equal(await page.getByLabel('Request status').inputValue(),'Pending');
-  await page.getByRole('link',{name:'Next',exact:true}).click();assert.equal(await page.locator('.request-item').count(),fixture.pending-25);
-  await page.getByLabel('Request status').selectOption('Approved');await page.getByRole('button',{name:'Apply filters',exact:true}).click();assert.ok((await page.locator('.request-list').innerText()).includes('UI audit reviewed'));
-  await page.getByLabel('Request status').selectOption('Pending');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await page.locator('.request-item>summary').first().click();
+  // count() is an immediate snapshot. Wait for the destination, including
+  // its paging controls, before checking the number of remaining requests.
+  const pagination=page.getByRole('navigation',{name:'Attendance request pages'});
+  await Promise.all([
+   page.waitForURL(url=>url.searchParams.get('p')==='2'&&url.searchParams.get('employee_id')===String(fixture.employee)),
+   pagination.getByRole('link',{name:'Next',exact:true}).click()
+  ]);
+  await pagination.getByRole('link',{name:'Previous',exact:true}).waitFor({state:'visible'});
+  assert.equal(await page.locator('.request-item').count(),fixture.pending-25);
+  await filterAttendance('Approved');
+  assert.ok((await page.locator('.request-list').innerText()).includes('UI audit reviewed'));
+  await filterAttendance('Pending');
+  await page.locator('.request-item>summary').first().click();
   assert.ok(await page.locator('.request-item[open] [name=check_in]').isVisible());await healthy();await page.screenshot({path:'/tmp/shrms-ui-screenshots/attendance-requests-'+width+'.png',fullPage:true});
   await page.goto(base+'/super-admin.php?page=payroll_payslips&month=2025-09');await healthy();
   await page.locator('.pay-row-issue>summary').first().click();assert.ok(await page.locator('.pay-issue-groups').first().isVisible());assert.ok(await page.getByRole('link',{name:'Download PDF',exact:true}).count());assert.equal(await page.getByText('Download text PDF',{exact:true}).count(),0);
@@ -36,7 +55,8 @@ const server=spawn('php',['-S','127.0.0.1:8101','-t','.'],{stdio:'ignore'}),base
  await page.setViewportSize({width:1440,height:1000});
  await page.goto(base+'/super-admin.php?page=attendance_requests&employee_id='+fixture.employee);await page.locator('.request-item>summary').first().click();
  const first=page.locator('.request-item[open]');await first.locator('[name=decision]').selectOption('Rejected');await first.locator('[name=notes]').fill('CI test: insufficient information');await first.getByRole('button',{name:'Save decision',exact:true}).click();await healthy();
- await page.getByLabel('Request status').selectOption('Rejected');await page.getByRole('button',{name:'Apply filters',exact:true}).click();assert.match(await page.locator('.request-list').innerText(),/UI audit correction 26/);
+ await filterAttendance('Rejected');
+ assert.match(await page.locator('.request-list').innerText(),/UI audit correction 26/);
  await page.goto(base+'/super-admin.php?page=recruitment_dashboard');
  const installRecruitment=page.getByRole('button',{name:'Install Recruitment database',exact:true});if(await installRecruitment.count())await installRecruitment.click();await healthy();
  for(const route of ['recruitment_candidates','recruitment_applications','recruitment_interviews','recruitment_offers']){await page.goto(base+'/super-admin.php?page='+route);assert.ok(await page.getByText('Planned feature',{exact:true}).isVisible());await healthy();}
