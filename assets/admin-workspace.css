@@ -1,0 +1,214 @@
+/* Super Admin helpers, using PeopleFlow's existing light and dark colour tokens. */
+body.admin-shell:not(.dark){--text-secondary:#566174;--text-muted:#626c7a}
+.admin-shell main :is([id],a,button,summary,input,select){scroll-margin-top:92px}
+.admin-shell :is(.home-shortcuts,.filter-actions,.directory-buttons,.queue-links,.hiring-intro,.review-context,.column-tools){display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.admin-shell :is(.home-shortcuts,.directory-buttons){justify-content:flex-end}
+.admin-shell .page-heading>.directory-buttons .link{font-size:13px;font-weight:600;text-underline-offset:3px}
+.admin-shell .page-heading .subtitle{max-width:66ch}
+.admin-shell :is(.ui-search-results a:focus-visible,.queue-links a:hover,.home-request:hover){background:var(--brand-soft);color:var(--brand-readable)}
+.admin-shell .ui-search-results a:focus-visible{outline-offset:-3px}
+.admin-shell .ui-search-results small{text-align:right;max-width:44%}
+.admin-shell .ui-search-results a{min-height:44px;overflow-wrap:anywhere}
+.admin-shell .my-punches-open{border-radius:9px;border:1px solid var(--input-border);background:var(--card-bg);color:var(--text-primary);font:600 12px var(--font-body);cursor:pointer;min-height:38px;padding:0 12px}
+.admin-shell .my-punches-open:hover{color:var(--brand-readable);border-color:currentColor}
+.admin-shell .notification-panel{max-height:calc(100dvh - 88px);overflow:auto}
+.admin-shell .notification-footer{justify-content:space-between;gap:4px;flex-wrap:wrap;padding:4px 16px}
+.admin-shell .notification-footer a{font-size:12px;color:var(--brand-readable);display:flex;align-items:center;min-height:44px}
+.admin-shell .notification-item small,.admin-shell .notification-note{font-size:12px}
+.admin-shell .admin-close-menu,.admin-shell .settings-jump,.admin-shell .cell-label,.admin-shell .mobile-check-label,.admin-shell .column-tools[hidden],.admin-shell .employee-bulk-panel [hidden]{display:none}
+.admin-shell .hiring-intro,.admin-shell .review-context{border:1px solid var(--border);border-radius:12px;background:var(--table-head);color:var(--text-primary);padding:12px 16px;margin-bottom:16px;justify-content:space-between;font-size:14px}
+.admin-shell .hiring-intro p{margin:0;flex:1 1 320px}
+.admin-shell .review-context{background:var(--brand-soft)}
+.admin-shell .review-context a{font-size:13px}
+.admin-shell .attendance-explainer{margin:8px 0 14px;font-size:13px}
+.admin-shell .attendance-explainer summary{font-weight:600;cursor:pointer;min-height:36px;line-height:1.5;padding:8px 0;color:var(--brand-readable)}
+.admin-shell .attendance-explainer p{color:var(--text-secondary)}
+.admin-shell .request-person,.admin-shell .notification-item,.admin-shell .request-detail{overflow-wrap:anywhere}
+.admin-shell .pagination [aria-current=page]{color:var(--brand-readable);border-color:currentColor;background:var(--brand-soft)}
+.admin-shell nav.tabs{scroll-padding-inline:12px}
+.admin-shell .tabs a{flex-shrink:0}
+.admin-shell .settings-menu a:is([aria-current=true],[aria-current=page]){color:var(--brand-readable)}
+.admin-shell .column-tools{font-size:12px;color:var(--text-secondary);font-weight:600;justify-content:flex-end;gap:6px;margin:6px 0 8px}
+.admin-shell .column-tools button{display:grid;place-items:center;min-width:38px;min-height:36px;border:1px solid var(--border);border-radius:9px;background:var(--card-bg);cursor:pointer;color:var(--text-primary)}
+.admin-shell .column-tools button:disabled{opacity:.45;cursor:default}
+.admin-shell .column-tools button:not(:disabled):hover{color:var(--brand-readable);background:var(--brand-soft)}
+.admin-shell [data-picked-count]:not([hidden]){display:inline-block;margin-left:6px;padding:4px 10px;border-radius:16px;font-weight:600;font-size:12px;color:var(--brand-readable);background:var(--brand-soft)}
+.admin-shell .employee-filter-card .toolbar{display:flex;flex-wrap:wrap;gap:12px}
+.admin-shell .employee-filter-card .toolbar label{flex:1 1 132px}
+.admin-shell .employee-filter-card .toolbar label.search{flex:1.8 1 235px}
+.admin-shell .employee-filter-card .toolbar .button{min-height:44px}
+.admin-shell .employee-bulk-panel summary{cursor:pointer;font-weight:600}
+.admin-shell .card-list-wrap{max-height:min(70vh,760px)!important;overscroll-behavior-y:auto}
+.admin-shell .staff-list .person{overflow-wrap:anywhere}
+.admin-shell .staff-list .actions{flex-wrap:nowrap;gap:6px}
+.admin-shell .card-list-wrap .directory:is(.staff-list,.leave-list) :is(th,td){padding:11px 12px}
+.admin-shell .card-list-wrap table:is(.staff-list,.leave-list) td:last-child:not([colspan]){position:sticky;right:0;z-index:2;background:var(--card-bg);box-shadow:-1px 0 var(--border)}
+.admin-shell .card-list-wrap table:is(.staff-list,.leave-list) thead th:last-child{right:0;z-index:5;box-shadow:-1px 0 var(--border)}
+.admin-shell .leave-list td:last-child form{min-width:176px;max-width:270px;display:flex;gap:6px;flex-wrap:wrap}
+.admin-shell .leave-list td:last-child form label{width:100%}
+.admin-shell .leave-list .button,.admin-shell .staff-list .button{font-size:12px;min-height:36px;padding:7px 10px}
+.admin-shell .staff-list input[type=checkbox]{width:19px;height:19px;margin:0}
+.admin-shell .staff-list th label{display:flex;justify-content:center;align-items:center;cursor:pointer}
+.admin-shell .table-card .pagination{flex-wrap:wrap;gap:8px}
+.admin-shell .leave-list details{max-width:32ch;overflow-wrap:anywhere}
+.admin-shell .leave-list details summary{cursor:pointer;color:var(--brand-readable)}
+.admin-shell .leave-list td:empty{background:var(--table-head)}
+
+/* Requests first. The existing charts and calendar remain available below. */
+.admin-shell .home-metrics,.admin-shell .home-grid,.admin-shell .hiring-stats{display:grid;gap:18px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
+.admin-shell .home-metric{position:relative;display:grid;gap:4px;border:1px solid var(--border);background:var(--card-bg);box-shadow:var(--shadow);padding:18px 20px;border-radius:15px;min-width:0;overflow-wrap:anywhere}
+.admin-shell .home-metric div{font-size:14px;font-weight:600;margin-right:12px}
+.admin-shell .home-metric strong{font:700 30px/1.2 var(--font-heading)}
+.admin-shell .home-metric small,.admin-shell .home-person small{color:var(--text-secondary);font-size:12px}
+.admin-shell .home-metric a{position:absolute;inset:0;border-radius:inherit;color:var(--text-secondary)}
+.admin-shell .home-metric a svg{position:absolute;right:14px;top:19px}
+.admin-shell .home-metric a:hover{box-shadow:inset 0 0 0 1px var(--brand-readable);color:var(--brand-readable)}
+.admin-shell .home-grid{grid-template-columns:minmax(0,1.36fr) minmax(0,1fr);align-items:stretch}
+.admin-shell .home-grid>.card,.admin-shell .hiring-stats .stat-card{margin:0}
+.admin-shell .home-grid .card-heading{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin-bottom:15px}
+.admin-shell .home-grid .eyebrow{font-size:11px;letter-spacing:.09em;color:var(--text-secondary);font-weight:600;margin:0 0 6px}
+.admin-shell .home-grid .card-heading h2{margin:0;font-size:20px;line-height:1.22}
+.admin-shell .home-grid .hint{color:var(--text-secondary);font-size:13px}
+.admin-shell .home-inbox h2 .badge{background:var(--brand-soft);color:var(--brand-readable);vertical-align:middle;font-size:13px}
+.admin-shell .queue-links{gap:8px;margin-bottom:10px}
+.admin-shell .queue-links a{display:flex;align-items:center;gap:10px;background:var(--table-head);border:1px solid var(--border);color:var(--text-primary);font-size:13px;font-weight:500;min-height:40px;padding:6px 12px;border-radius:10px;text-decoration:none}
+.admin-shell .queue-links b{font:700 14px/1 var(--font-heading);color:var(--brand-readable)}
+.admin-shell .home-request{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--border);padding:13px 4px;text-decoration:none;color:var(--text-primary)}
+.admin-shell .home-request:last-child{border-bottom:0}
+.admin-shell .home-request .avatar{flex-shrink:0}
+.admin-shell .home-person{display:grid;min-width:0;gap:2px;flex:1}
+.admin-shell .home-person :is(small,strong){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-shell .home-person strong{font-size:14px}
+.admin-shell .review-action{font-size:13px;font-weight:600;display:flex;align-items:center;color:var(--brand-readable)}
+.admin-shell .home-clear{font-size:15px;text-align:center;padding:42px 8px}
+.admin-shell .home-clear p{color:var(--text-secondary);font-size:13px;margin-top:6px}
+.admin-shell .home-directory .donut-row{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:8px 0 18px;margin:0}
+.admin-shell .home-directory .donut{width:110px;height:110px;flex-shrink:0}
+.admin-shell .home-directory .legend{flex:1;min-width:95px}
+.admin-shell .home-directory .legend p{margin:8px 0}
+.admin-shell .profile-health{border-top:1px solid var(--border);padding-top:16px;font-size:14px}
+.admin-shell .profile-health p{margin:4px 0 8px}
+.admin-shell .profile-health a{display:inline-flex;align-items:center;min-height:32px;font-size:13px;text-underline-offset:3px}
+.admin-shell .home-calendar .actions{gap:8px}
+.admin-shell .home-calendar .button{min-width:40px;min-height:40px;font-size:19px}
+.admin-shell .home-events .list-row{overflow-wrap:anywhere}
+.admin-shell .home-events{max-height:440px;overflow:auto}
+.admin-shell .home-joins{grid-column:1/-1}
+.admin-shell .home-joins .chart,.admin-shell .home-joins .chart-labels{display:flex;max-width:640px;margin-inline:auto}
+.admin-shell .home-joins .chart{height:auto;width:100%}
+.admin-shell .home-joins .stat-value{margin-right:10px}
+.admin-shell .hiring-stats .stat-card{padding:18px}
+.admin-shell .hiring-stats p{margin:0 0 8px;font-size:13px;color:var(--text-secondary)}
+.admin-shell .hiring-stats strong{font:700 26px/1.2 var(--font-heading)}
+
+@media(max-width:1160px){
+ .admin-shell .page-heading{align-items:flex-start;flex-wrap:wrap}
+ .admin-shell .directory-buttons,.admin-shell .home-shortcuts{justify-content:flex-start}
+ .admin-shell .home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-shell .home-metrics,.admin-shell .hiring-stats{gap:12px}
+ .admin-shell .home-metric{padding:16px}
+}
+@media(max-width:960px){
+ .admin-shell .home-metrics,.admin-shell .hiring-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-shell .home-grid{grid-template-columns:minmax(0,1fr)}
+ .admin-shell .settings-jump.ready{display:grid;gap:6px;font-size:13px;font-weight:600}
+ .admin-shell .settings-jump.ready~div{display:none}
+ .admin-shell .settings-workspace>.settings-menu{margin-bottom:16px}
+ .admin-shell .settings-jump select{width:100%;min-width:0}
+ .admin-shell .column-tools button{min-width:44px;min-height:44px}
+ .admin-shell .request-filters{grid-template-columns:1fr 1fr}
+ .admin-shell .request-filters .filter-actions{grid-column:1/-1}
+}
+@media(max-width:780px){
+ .admin-shell .admin-close-menu{position:absolute;right:12px;top:12px;border:1px solid #494c51;color:#fff;background:var(--sidebar-active);border-radius:10px;width:44px;height:44px;display:grid;place-items:center}
+ .admin-shell .admin-close-menu:focus-visible{outline-color:white}
+ .admin-shell .home-shortcuts,.admin-shell .directory-buttons{width:100%;gap:8px}
+ .admin-shell .home-shortcuts .button,.admin-shell .directory-buttons .button{min-height:44px;flex:1 1 auto;text-align:center;font-size:13px;padding:10px 12px}
+ .admin-shell .directory-buttons .link{min-height:36px;display:inline-flex;align-items:center}
+ .admin-shell .page-heading{gap:12px;margin-bottom:18px}
+ .admin-shell .page-heading .eyebrow{display:none}
+ .admin-shell .home-metric{padding:14px 12px}
+ .admin-shell .home-metric a svg{right:9px;top:14px;width:15px}
+ .admin-shell .home-metric div{font-size:13px}
+ .admin-shell .home-metric strong{font-size:26px}
+ .admin-shell .queue-links{gap:6px}
+ .admin-shell .queue-links a{font-size:12px;padding:6px 8px;gap:6px;min-height:44px}
+ .admin-shell .home-request{gap:9px;padding:12px 0}
+ .admin-shell .home-person small{white-space:normal;overflow-wrap:anywhere}
+ .admin-shell .home-inbox .avatar{display:none}
+ .admin-shell .home-grid .card-heading h2{font-size:18px}
+ .admin-shell .home-calendar .actions .button{min-height:44px;min-width:44px}
+ .admin-shell .home-joins .stat-value{display:block}
+ .admin-shell .home-directory .donut{width:94px;height:94px}
+ .admin-shell .home-directory .donut span{font-size:16px}
+ .admin-shell :is(.employee-filter-card,.employee-bulk-panel).card{padding:16px}
+ .admin-shell .employee-filter-card .toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .admin-shell .employee-filter-card .toolbar :is(label.search,label:nth-of-type(4)){grid-column:1/-1}
+ .admin-shell .request-filters{grid-template-columns:minmax(0,1fr)}
+ .admin-shell :is(.request-filters,.filter-actions) .button{flex:1}
+ .admin-shell nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;padding:0;border-bottom:0}
+ .admin-shell nav.tabs a{padding:10px 12px;display:inline-flex;align-items:center;min-height:44px;font-size:13px;border-radius:8px;border:1px solid var(--border);background:var(--card-bg)}
+ .admin-shell nav.tabs a[aria-current=page]{border-color:var(--brand-readable);background:var(--brand-soft);color:var(--brand-readable)}
+ .admin-shell .my-punches-open{padding:0 10px}
+ .admin-shell .notification-panel{max-height:calc(100dvh - 85px)}
+ .admin-shell .topbar :is(.my-punches-open,.icon-button,.ui-search-trigger){min-height:44px}
+ .admin-shell .topbar :is(.icon-button,.ui-search-trigger){min-width:44px}
+ .admin-shell .topbar,.admin-shell .top-actions{gap:6px}
+}
+@media(max-width:900px){
+ .admin-shell .card-list-wrap{display:block;overflow:visible;max-height:none!important;width:100%;border:none;border-radius:0;background:transparent}
+ .admin-shell .card-list-wrap table.labelled{display:block;width:100%;min-width:0!important;max-width:100%;table-layout:auto}
+ .admin-shell .card-list-wrap table.labelled :is(thead,tbody,tr){display:block;width:100%}
+ .admin-shell .card-list-wrap table.labelled thead th{position:absolute;clip-path:inset(50%);width:1px;height:1px;min-width:0;overflow:hidden;padding:0;border:0}
+ .admin-shell .card-list-wrap table.labelled th:has([data-select-employees]){position:static;clip-path:none;display:block;width:auto;height:auto;min-height:44px;padding:0 14px}
+ .admin-shell .staff-list th label{min-height:44px;justify-content:flex-start;gap:10px}
+ .admin-shell .staff-list .mobile-check-label{display:inline;font-size:13px;font-weight:600}
+ .admin-shell .card-list-wrap table.labelled tbody tr{position:relative;padding:12px 14px;background:var(--card-bg);border-bottom:1px solid var(--border)}
+ .admin-shell .card-list-wrap table.labelled tbody tr:has([data-employee-select]:checked){background:var(--brand-soft)}
+ .admin-shell .card-list-wrap table.labelled tbody tr td{position:static!important;display:block;min-width:0;width:100%;max-width:100%;border:0;background:transparent!important;box-shadow:none!important;padding:5px 0;white-space:normal;overflow-wrap:anywhere}
+ .admin-shell .card-list-wrap table.labelled .cell-label{display:inline-block;min-width:36%;margin-right:8px;vertical-align:top;color:var(--text-secondary);font-size:12px;font-weight:600}
+ .admin-shell .card-list-wrap table.labelled td:has([data-employee-select]){position:absolute!important;top:10px;right:8px;width:44px;padding:0;z-index:1}
+ .admin-shell .card-list-wrap table.labelled [data-employee-select]{margin:12px}
+ .admin-shell .card-list-wrap table.labelled .person{min-width:0;width:100%;max-width:100%;padding-right:38px}
+ .admin-shell .card-list-wrap table.labelled .person span:last-child{min-width:0}
+ .admin-shell .card-list-wrap table.labelled .person :is(small,strong){display:block;white-space:normal;overflow-wrap:anywhere}
+ .admin-shell .card-list-wrap table.labelled .actions{display:flex;flex-wrap:wrap;margin-top:4px;gap:8px}
+ .admin-shell .card-list-wrap table.labelled .button{min-height:44px;flex:1 1 auto;justify-content:center}
+ .admin-shell .card-list-wrap table.labelled td:last-child form{width:auto;max-width:none;min-width:0}
+ .admin-shell .leave-list tbody tr:not(:last-child){border-bottom:2px solid var(--border)}
+ .admin-shell .leave-list tbody tr td:first-child{font-weight:700;font-size:15px}
+ .admin-shell .leave-list summary{min-height:36px;padding-top:4px}
+}
+@media(max-width:390px){
+ .admin-shell .employee-filter-card .toolbar label{grid-column:1/-1}
+}
+@media(max-width:365px){
+ .admin-shell main :is([id],a,button,summary,input,select){scroll-margin-top:132px}
+ .admin-shell .topbar .top-actions{flex-basis:auto;min-width:0;width:auto;margin-left:auto}
+ .admin-shell .topbar .ui-search-trigger{margin-right:0}
+ .admin-shell .topbar{padding:0 8px;gap:4px}
+ .admin-shell .top-actions{gap:4px}
+ .admin-shell .my-punches-open{padding:0 6px;font-size:11px}
+ .admin-shell .home-metric a svg{display:none}
+ .admin-shell .home-metric div{margin:0}
+}
+
+.admin-shell .leave-list td:last-child form small{width:100%;margin-top:-2px}
+.admin-shell .leave-list td small{white-space:normal;display:block;margin-top:4px}
+.admin-shell .leave-list td{white-space:normal;overflow-wrap:anywhere}
+.admin-shell .leave-list tbody td:not([colspan]){vertical-align:top}
+@media(min-width:901px){
+ .admin-shell .card-list-wrap .leave-list{min-width:0;width:100%;table-layout:fixed}
+ .admin-shell .card-list-wrap .leave-list th{white-space:normal;min-width:0}
+ .admin-shell .leave-list th:nth-child(1){width:19%}
+ .admin-shell .leave-list th:nth-child(2){width:20%}
+ .admin-shell .leave-list th:nth-child(4){width:15%}
+ .admin-shell .leave-list th:last-child{width:222px}
+ .admin-shell .card-list-wrap .leave-list td{min-width:0;max-width:none}
+ .admin-shell .leave-list td:last-child form{min-width:0}
+ .admin-shell .leave-list td:last-child .button{flex:1 1 auto}
+}
+@media(max-width:900px){
+ .admin-shell .leave-list td:last-child form{margin-top:8px}
+ .admin-shell .leave-list td:last-child form label{display:grid;gap:6px}
+}

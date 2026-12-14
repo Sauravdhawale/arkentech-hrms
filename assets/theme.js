@@ -28,6 +28,24 @@
    const kind=/sign out/i.test(label)?'logout':type(label);el.title=label;el.setAttribute('aria-label',label);el.replaceChildren(icon(kind));const text=document.createElement('span');text.className='ui-nav-label';text.textContent=label;el.append(text);
    if(el.tagName==='A'){const group=el.closest('details,.nav-module');const groupLabel=group?.querySelector('summary,.nav-module-title')?.textContent.trim()||'';entries.push({label,href:el.getAttribute('href'),group:groupLabel,kind});}
   });
+  const adminIndex=document.getElementById('admin-page-index');
+  if(adminIndex){
+   // The server lists only the subpages this account may visit.
+   for(const [id,[label,group]] of Object.entries(JSON.parse(adminIndex.textContent))){
+    const href='?page='+id;
+    if(!entries.some(e=>e.href===href))entries.push({label,group,href,kind:type(label)});
+   }
+   const synonyms={
+    employees:'directory staff find employee', 'employee-add':'new employee onboarding',
+    attendance:'live now check in check out currently working',attendance_requests:'missed punch regularisation regularization correction approval',
+    daily_work_status:'monthly register attendance sheet import excel',payroll_payslips:'salary slips publish payroll',
+    salary_components:'salary rules deductions payroll',payslip_settings:'salary slip template',
+    leaves:'apply approve reject leave applications',balances:'leave entitlement',leave_routes:'manager approval routing',
+    shift_defaults:'default assignment',roster:'roster shift schedule',sync:'sync history last transfer receiver',
+    mapping:'device id mapping',punch_log:'punches punch logs raw biometric',account:'password username login'
+   };
+   for(const entry of entries)entry.terms=synonyms[entry.href.split('=')[1]]||'';
+  }
   const media=matchMedia('(max-width:780px)'),tablet=matchMedia('(max-width:1150px)');let preference=null;
   try{preference=localStorage.getItem('shrms-sidebar');}catch{}
   const triggers=[...header.querySelectorAll('#menu,.menu-toggle')];
@@ -44,8 +62,42 @@
   const search=document.createElement('button');search.type='button';search.className='ui-search-trigger';search.append(icon('search'));const label=document.createElement('span');label.className='ui-search-label';label.textContent='Search menu…';const key=document.createElement('kbd');key.textContent='Ctrl K';search.append(label,key);search.setAttribute('aria-label','Search available pages');search.setAttribute('aria-haspopup','dialog');header.insertBefore(search,header.children[1]||null);
   const dialog=document.createElement('dialog');dialog.className='ui-search-dialog';dialog.setAttribute('aria-labelledby','ui-search-title');dialog.innerHTML='<div class="ui-search-top"><h2 id="ui-search-title">Find a page</h2><button type="button" class="icon-button" aria-label="Close search"></button></div><label for="ui-menu-query">Search your available pages</label><input id="ui-menu-query" type="search" autocomplete="off" placeholder="Attendance, leave, settings…"><div class="ui-search-results"></div>';
   const close=dialog.querySelector('button');close.append(icon('close'));close.addEventListener('click',()=>dialog.close());body.append(dialog);const input=dialog.querySelector('input'),results=dialog.querySelector('.ui-search-results');
-  function render(){results.replaceChildren();const term=input.value.trim().toLowerCase();for(const entry of entries.filter(x=>(x.label+' '+x.group).toLowerCase().includes(term))){const a=document.createElement('a');a.href=entry.href;a.append(icon(entry.kind));const name=document.createElement('span');name.textContent=entry.label;a.append(name);if(entry.group){const small=document.createElement('small');small.textContent=entry.group;a.append(small);}results.append(a);}if(!results.children.length){const p=document.createElement('p');p.textContent='No matching pages.';results.append(p);}}
-  function openSearch(){render();dialog.showModal();input.focus();}search.addEventListener('click',openSearch);input.addEventListener('input',render);document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!dialog.open)openSearch();}});
+  function render(){
+   results.replaceChildren();
+   const term=input.value.trim().toLowerCase();
+   const matches=entries.filter(entry=>{
+    const text=(entry.label+' '+entry.group+' '+(entry.terms||'')).toLowerCase();
+    return adminIndex?term.split(/\s+/).every(word=>text.includes(word)):text.includes(term);
+   });
+   if(adminIndex&&term)matches.sort((a,b)=>Number(b.label.toLowerCase().startsWith(term))-Number(a.label.toLowerCase().startsWith(term)));
+   for(const entry of matches){
+    const a=document.createElement('a');a.href=entry.href;a.append(icon(entry.kind));
+    const name=document.createElement('span');name.textContent=entry.label;a.append(name);
+    if(entry.group){const small=document.createElement('small');small.textContent=entry.group;a.append(small);}
+    results.append(a);
+   }
+   results.scrollTop=0;
+   if(!matches.length){const p=document.createElement('p');p.textContent='No matching pages.';results.append(p);}
+  }
+  if(adminIndex){
+   input.placeholder='Search employees, shifts, leave, payslips…';
+   input.setAttribute('aria-label','Search available pages');
+   dialog.addEventListener('keydown',e=>{
+    if(e.isComposing||e.altKey||e.metaKey||e.ctrlKey)return;
+    if(e.target===input&&e.key==='Enter'){
+     e.preventDefault();
+     if(input.value.trim())results.querySelector('a')?.click();
+     return;
+    }
+    if(!['ArrowUp','ArrowDown'].includes(e.key)||!(e.target===input||results.contains(e.target)))return;
+    const links=Array.from(results.querySelectorAll('a'));
+    if(!links.length)return;
+    const position=links.indexOf(e.target);
+    const next=e.key==='ArrowDown'?links[position+1]:position===-1?links.at(-1):links[position-1];
+    e.preventDefault();(next||input).focus();
+   });
+  }
+  function openSearch(){if(adminIndex)input.value="";render();dialog.showModal();input.focus();}search.addEventListener('click',openSearch);input.addEventListener('input',render);document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!dialog.open)openSearch();}});
  }
  // Apply digital typography only to clock/duration columns, never identifiers or dates.
  document.querySelectorAll('table').forEach(table=>{const cols=[...table.querySelectorAll('thead th')].map(h=>h.textContent.trim().toLowerCase());const indices=cols.flatMap((s,i)=>/^(punch time|check[- ]?in|check[- ]?out|worked|worked hours|working hours|break time|overtime|late|early|scheduled start|scheduled end)$/.test(s)?[i]:[]);const mark=()=>table.querySelectorAll('tbody tr').forEach(tr=>{indices.forEach(i=>{const cell=tr.cells[i];if(cell&&cell.colSpan===1)cell.classList.add('ui-digital');});if(tr.cells.length===1&&/^no (matching|records|published|requests)/i.test(tr.textContent.trim()))tr.cells[0].classList.add('ui-empty-cell');});mark();const tbody=table.tBodies[0];if(tbody)new MutationObserver(mark).observe(tbody,{childList:true});});

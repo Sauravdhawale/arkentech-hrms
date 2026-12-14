@@ -42,5 +42,75 @@ const server=spawn('php',['-S','127.0.0.1:8101','-t','.'],{stdio:'ignore'}),base
  for(const route of ['recruitment_candidates','recruitment_applications','recruitment_interviews','recruitment_offers']){await page.goto(base+'/super-admin.php?page='+route);assert.ok(await page.getByText('Planned feature',{exact:true}).isVisible());await healthy();}
  await page.goto(base+'/super-admin.php?page=employee-add');const department=page.locator('[name=department_id]'),designation=page.locator('[name=designation_id]');const available=await department.locator('option').evaluateAll(es=>es.filter(e=>e.value).map(e=>e.value));for(const id of available.slice(0,3)){await department.selectOption(id);assert.ok(await designation.locator('option').evaluateAll((es,id)=>es.every(e=>!e.value||e.hidden||e.disabled||e.dataset.department===id||e.dataset.legacyDepartment===id),id));}
  await page.goto(base+'/super-admin.php?page=settings');assert.equal(await page.getByRole('heading',{name:'Company Profile',exact:false}).count(),1);await healthy();
+ // Verify the exact request is reachable even beyond the first page of a queue.
+ const requests=JSON.parse(execFileSync('php',['-r',`if(getenv('DB_NAME')!=='peopleflow_ci')exit(1);
+ require 'auth.php';$db=db();$u=(int)$db->query("SELECT id FROM users WHERE username='ess.applicant'")->fetchColumn();
+ $id=(int)$db->query("SELECT MIN(id) FROM hr_requests WHERE subject='UI audit correction 0' AND status='Pending'")->fetchColumn();
+ $db->exec("UPDATE hr_requests SET created_at='2000-01-01 00:00:00' WHERE id=".$id);
+ $stmt=$db->prepare("INSERT INTO hr_requests(user_id,kind,category,subject,details,start_date,end_date) VALUES(?,?,?,?,'Only this request','2026-02-03','2026-02-03')");
+ $stmt->execute([$u,'leave','CL','Targeted leave test']);$lid=$db->lastInsertId();
+ $stmt->execute([$u,'helpdesk','HR','Targeted support test']);
+ echo json_encode(['late'=>$id,'leave'=>$lid,'helpdesk'=>$db->lastInsertId()]);`],{encoding:'utf8'}));
+ const routeURL=route=>base+'/super-admin.php?page='+route;
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:910});
+  await page.goto(routeURL('overview'));await healthy();
+  const item=page.locator('.home-request[href*="focus_request='+requests.late+'#"]');
+  await item.click();
+  assert.equal(await page.locator('.request-item').count(),1);
+  assert.equal(await page.locator('.request-item[open] [name=request_id]').inputValue(),String(requests.late));
+  await page.getByRole('link',{name:'All pending requests',exact:true}).click();
+  assert.equal(await page.locator('.request-item').count(),25);
+  for(const kind of ['leave','helpdesk']){
+   await page.goto(routeURL('overview'));
+   await page.locator('.notification-toggle').click();
+   await page.locator('.notification-item[href*="focus_request='+requests[kind]+'#"]').click();
+   await healthy();
+   const form=page.locator(kind==='leave'?'.leave-list tbody form':'.request-card form');
+   assert.equal(await form.count(),1);
+   assert.equal(await form.locator('input[name=id]').inputValue(),requests[kind]);
+   assert.equal(await page.locator('.review-context').count(),1);
+   if(kind==='leave'){
+    assert.equal(await page.locator('.leave-list details[open]').count(),1);
+    assert.ok(await page.locator('.leave-list').evaluate(el=>el.parentElement.scrollWidth<=el.parentElement.clientWidth+1));
+    await page.screenshot({path:'/tmp/shrms-ui-screenshots/leave-review-'+width+'.png'});
+    let confirmation='';
+    page.once('dialog',async dialog=>{confirmation=dialog.message();await dialog.dismiss();});
+    await form.getByRole('button',{name:'Approve',exact:true}).click();
+    assert.ok(confirmation.includes('Approve leave for')&&confirmation.includes('#'+requests.leave));
+    assert.equal(await form.count(),1,'cancelling keeps the request open');
+   }
+  }
+  await page.goto(routeURL('leaves&status=Pending&focus_request='+requests.late));
+  assert.equal(await page.locator('.leave-list tbody form').count(),0);
+  await page.goto(routeURL('leaves&from=2026-05-03&to=2026-05-01'));
+  assert.match(await page.locator('.alert.error').innerText(),/end date/);
+  await page.goto(routeURL('employees'));await healthy();
+  await page.locator('[data-employee-select]').first().check();
+  assert.match(await page.locator('[data-picked-count]').innerText(),/1 selected/);
+  if(width===390){
+   for(const el of ['.staff-list','.staff-list .actions','.staff-list .person']){
+    assert.ok(await page.locator(el).first().evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1),el);
+   }
+   await page.locator('.menu-toggle').click();await page.getByRole('button',{name:'Close navigation'}).click();
+   assert.ok(await page.locator('#navigation').evaluate(e=>e.inert));
+   await page.goto(routeURL('settings'));
+   await page.locator('[data-settings-jump]').selectOption('?page=shifts');
+   await page.waitForURL(routeURL('shifts'));
+  }
+  await page.goto(routeURL('overview'));await page.keyboard.press('Control+k');
+  await page.locator('#ui-menu-query').fill('holidays');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('href')),'?page=holidays');
+  await page.keyboard.press('Enter');await page.waitForURL(routeURL('holidays'));
+  await page.goto(routeURL('overview'));await page.locator('.ui-search-trigger').click();
+  assert.equal(await page.locator('#ui-menu-query').inputValue(),'');
+  await page.locator('#ui-menu-query').fill('missed punch');
+  await page.keyboard.press('Enter');await page.waitForURL(routeURL('attendance_requests'));
+  await page.goto(routeURL('overview'));await page.locator('#theme-toggle').click();await healthy();
+  await page.screenshot({path:'/tmp/shrms-ui-screenshots/home-review-'+width+'.png'});
+  await page.locator('#theme-toggle').click();
+ }
+ console.log('PASS: targeted review links, stale requests, filter validation, directory cards, mobile settings, keyboard search and dark mode.');
  assert.deepEqual(errors,[]);console.log('PASS: shift previews, correction filters/pagination/rejection, payroll guidance/download actions, sync labels, planned sections and employee department filtering at desktop/mobile widths.');
 }finally{if(browser)await browser.close();server.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});

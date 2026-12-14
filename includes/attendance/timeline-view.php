@@ -5,7 +5,7 @@ if($tlEmployee){try{$tlCurrentDay=att_timeline_current_day($pdo,$tlEmployee);if(
 ?>
 <link rel="stylesheet" href="assets/css/attendance-timeline.css?v=<?=filemtime(__DIR__.'/../../assets/css/attendance-timeline.css')?>">
 <section class="card atl" id="correction-timeline">
- <header class="atl-heading"><div><span class="atl-eyebrow">Attendance corrections</span><h2>Make the day accurate</h2><p>Choose an employee and shift date to adjust working time or breaks.</p></div><a class="button" href="#employee-requests">View employee requests</a></header>
+ <header class="atl-heading"><div><span class="atl-eyebrow">Attendance corrections</span><h2>Review a shift</h2><p>Choose the date the shift started to review working time and breaks.</p></div><a class="button" href="#employee-requests">View employee requests</a></header>
  <form method="get" class="atl-filter"><?php chr_hidden('page','attendance_requests');chr_select('timeline_employee','Employee',$tlEmployee,[''=>'Choose employee']+$historyEmployeeOptions);field('timeline_date','Shift start date',['timeline_date'=>$tlDate],'date');?><button class="button primary">Open timeline</button><button class="button" name="timeline_mode" value="live">Current shift · Live</button></form>
  <p class="atl-help">Night shifts belong to the date they started. Use Current shift · Live to see work and breaks so far, including after midnight.</p>
  <?php if($tlError):?><p class="alert" role="alert"><?=h($tlError)?></p><?php elseif(!$tlContext):?><div class="atl-empty"><strong>Working hours and breaks, in one view</strong><p>Yellow shows work. Red shows breaks. Select an employee above to begin.</p></div><?php else:
