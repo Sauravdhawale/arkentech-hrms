@@ -2,6 +2,7 @@
 // This directory supplements the visible sidebar. Derive each destination from
 // the same permission and feature checks as the page that displays its link.
 $adminGroups=[
+ 'Performance & PMS'=>['pms','performance','reviews'],
  'People'=>['employees','employee-add','employee-view','employee-edit'],
  'Attendance'=>['attendance_dashboard','attendance','attendance_requests','attendance_history','manual_attendance','attendance_exceptions','monthly','daily_work_status'],
  'Biometric devices'=>['devices','cloud_biometric','mapping','punch_log','sync','raw_logs'],
@@ -12,6 +13,9 @@ $adminGroups=[
 $adminSection=$inSettings?'Company settings':'Workspace';
 foreach($adminGroups as $section=>$routes)if(in_array($page,$routes,true))$adminSection=$section;
 $adminGuide=[
+ 'pms'=>'Only Super Admins can see these monthly results.',
+ 'performance'=>'Set measurable goals and track actual results. Employees can see their assigned goals.',
+ 'reviews'=>'Draft individual feedback here. Employees see a review only after it is published.',
  'overview'=>date('l, j F Y'),
  'employees'=>'Find a person by name or employee ID.'.($user['role']==='super_admin'?' Use the checkboxes for bulk actions.':''),
  'employee-add'=>'Enter personal and employment details. Required fields have an asterisk.',

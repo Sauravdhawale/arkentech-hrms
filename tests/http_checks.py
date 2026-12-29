@@ -33,6 +33,8 @@ try:
  _,h=get(emp,'employee.php?page=tasks');url,h=post(emp,'employee.php?page=tasks',{'csrf':token(h),'action':'suite_save','employee_id':'3','title':'Forbidden write','status':'Completed'});assert 'requires administrator access' in h
  _,h=get(admin,'super-admin.php?page=tasks&new=1');post(admin,'super-admin.php?page=tasks',{'csrf':token(h),'action':'suite_save','employee_id':'2','title':'HTTP assigned task','status':'To do','due':'2026-10-01','priority':'Normal','instructions':'A synthetic test task'})
  _,h=get(emp,'employee.php?page=tasks');assert 'HTTP assigned task' in h
+ from pms_checks import run_checks
+ run_checks(base,get,post,token,admin,emp)
  print('PASS: admin sections render, username login, employee record isolation, payroll visibility, rejected unauthorized write and persisted task.')
 finally:
  server.terminate();server.wait(timeout=10);log.close()

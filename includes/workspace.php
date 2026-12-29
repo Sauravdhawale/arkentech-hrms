@@ -9,6 +9,7 @@ if($passwordSetup&&$_SERVER['REQUEST_METHOD']==='POST'&&($_POST['action']??'')!=
 $nav=$admin?['overview'=>'Overview','employees'=>'People','attendance'=>'Attendance','devices'=>'Biometric devices','shifts'=>'Shifts & rules','regularisation'=>'Regularisation','leaves'=>'Leave management','holidays'=>'Holidays','payroll'=>'Payroll','recruitment'=>'Recruitment','onboarding'=>'Onboarding','performance'=>'Performance & PMS','announcements'=>'Announcements','helpdesk'=>'Helpdesk','reports'=>'Reports','audit'=>'Audit log','offboarding'=>'Offboarding','settings'=>'Company settings','system'=>'System configuration']:['overview'=>'My dashboard','profile'=>'My profile','attendance'=>'My attendance','regularisation'=>'Regularisation','leaves'=>'My leave','holidays'=>'Holiday calendar','payroll'=>'My payslips','onboarding'=>'My onboarding','performance'=>'My performance','announcements'=>'Company notices','helpdesk'=>'My requests','security'=>'Login & security'];
 require_once __DIR__.'/suite-definitions.php';
 foreach(suite_definitions() as $key=>$def)if($admin||$def[2]!=='admin')$nav[$key]=$def[0];
+if($admin)$nav['pms']='Performance dashboard';
 $nav['attendance']='Attendance records';$nav['monthly']='Monthly attendance';
 if($admin){$nav['raw_logs']='Raw biometric logs';$nav['sync']='Sync history';$nav['device_attendance']='Device punch attendance';$nav['device_monthly']='Device punch summary';}
 if(!$admin)$nav+=['my_shift'=>'My Shift','attendance_sheet'=>'Attendance Sheet','leave_history'=>'Leave History','inbox'=>'Inbox','notifications'=>'Notifications','my_salary'=>'My Payroll & Payslips','approvals'=>'Leave Approvals'];
@@ -24,6 +25,11 @@ require_once __DIR__.'/core-hr/service.php';if(!att_biometric_enabled($pdo))fore
 $coreReady=chr_ready($pdo);if(!$admin&&$coreReady&&$page==='payroll')$page='my_salary';if($coreReady){$companyZone=$pdo->query('SELECT timezone FROM company_settings WHERE id=1')->fetchColumn();if($companyZone)date_default_timezone_set($companyZone);}
 if(!$admin&&$coreReady&&!in_array($page,['overview','profile','my_shift','documents','attendance','attendance_sheet','monthly','regularisation','leaves','balances','leave_history','my_salary','payroll','performance','reviews','tasks','helpdesk','inbox','notifications','security','announcements'],true)&&!($page==='approvals'&&can($pdo,$user,'leave.approve'))&&!($teamAccess&&in_array($page,['team_people','team_attendance'],true))){http_response_code(403);exit('This section is not available in the employee workspace.');}
 if(in_array($page,['team_people','team_attendance'],true))require __DIR__.'/team/controller.php';
+if($admin && $page==='pms'){
+ require __DIR__.'/pms/controller.php';
+ require __DIR__.'/foundation/suite-layout.php';
+ return;
+}
 require __DIR__.'/suite.php';
 require_once __DIR__.'/leave-balances.php';
 $coreReady=chr_ready($pdo);
